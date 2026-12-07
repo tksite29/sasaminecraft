@@ -3,17 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MinecraftDrive</title>
-  <!-- Supabase JS SDK -->
+  <title>マイクラ共有ドライブ</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body { font-family: sans-serif; background: #f8f9fa; color: #202124; margin: 0; padding: 20px; }
     .container { max-width: 900px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
-    h1 { font-size: 22px; display: flex; align-items: center; gap: 10px; margin-top: 0; }
+    h1 { font-size: 22px; margin-top: 0; margin-bottom: 20px; }
     .upload-box { border: 2px dashed #dadce0; border-radius: 8px; padding: 20px; text-align: center; margin-bottom: 24px; background: #fafafa; }
     .upload-box input[type="text"] { padding: 8px; border: 1px solid #dadce0; border-radius: 4px; margin-right: 8px; }
     .btn { background: #1a73e8; color: white; border: none; padding: 9px 18px; border-radius: 4px; cursor: pointer; font-weight: bold; }
     .btn:disabled { background: #9aa0a6; }
+    .btn-del { background: #d93025; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; margin-left: 10px; }
+    .btn-del:hover { background: #b31412; }
     table { width: 100%; border-collapse: collapse; }
     th, td { text-align: left; padding: 12px; border-bottom: 1px solid #e0e0e0; font-size: 14px; }
     th { color: #5f6368; font-weight: 500; }
@@ -21,12 +22,13 @@
     .dl-link { color: #1a73e8; text-decoration: none; font-weight: bold; }
     .dl-link:hover { text-decoration: underline; }
     #status { margin-top: 10px; font-size: 13px; color: #188038; }
+    .storage-bar { font-size: 13px; color: #5f6368; margin-bottom: 12px; }
   </style>
 </head>
 <body>
 
 <div class="container">
-  <h1>SaSaLANDマイクラ共有ドライブ</h1>
+  <h1>🟩 マイクラ共有ドライブ</h1>
 
   <div class="upload-box">
     <input type="text" id="uploaderName" placeholder="あなたの名前（例: Steve）">
@@ -34,6 +36,8 @@
     <button class="btn" id="uploadBtn" onclick="uploadFile()">アップロード</button>
     <div id="status"></div>
   </div>
+
+  <div class="storage-bar" id="totalUsage">合計使用容量: 計算中...</div>
 
   <table>
     <thead>
@@ -53,11 +57,11 @@
 
 <script>
   // ★ここを自分のSupabaseのURLとキーに書き換えてください
-  const SUPABASE_URL = 'https://upwvnpmyuvqqovhuyhit.supabase.co';
-  const SUPABASE_ANON_KEY = 'sb_publishable_pld20UKmgCFrufaci7ScLA_mej6cgcJ';
+  const SUPABASE_URL = 'YOUR_SUPABASE_URL';
+  const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
   const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-  // ファイル一覧を取得して表示
+  // ファイル一覧と合計容量を表示
   async function loadFiles() {
     const { data, error } = await supabaseClient
       .from('files')
@@ -69,6 +73,11 @@
       tbody.innerHTML = `<tr><td colspan="5">エラー: ${error.message}</td></tr>`;
       return;
     }
+
+    const totalBytes = data.reduce((sum, f) => sum + f.size, 0);
+    const totalMB = (totalBytes / 1024 / 1024).toFixed(2);
+    document.getElementById('totalUsage').textContent = `合計使用容量: ${totalMB} MB / 1024 MB（無料枠）`;
+
     if (data.length === 0) {
       tbody.innerHTML = `<tr><td colspan="5">まだファイルがありません</td></tr>`;
       return;
@@ -80,9 +89,36 @@
         <td>${escapeHtml(file.uploader)}</td>
         <td>${(file.size / 1024 / 1024).toFixed(2)} MB</td>
         <td>${new Date(file.created_at).toLocaleString('ja-JP')}</td>
-        <td><a class="dl-link" href="${file.url}" download="${escapeHtml(file.name)}" target="_blank">ダウンロード</a></td>
+        <td>
+          <a class="dl-link" href="${file.url}" download="${escapeHtml(file.name)}" target="_blank">ダウンロード</a>
+          <button class="btn-del" onclick="deleteFile(${file.id}, '${file.url}')">削除</button>
+        </td>
       </tr>
     `).join('');
+  }
+
+  // 削除処理（Storageの実体とDBの両方を削除）
+  async function deleteFile(id, url) {
+    if (!confirm('このファイルを削除しますか？')) return;
+
+    const storageFileName = url.split('/mc-files/')[1];
+    if (storageFileName) {
+      const { error: storageErr } = await supabaseClient.storage
+        .from('mc-files')
+        .remove([decodeURIComponent(storageFileName)]);
+      if (storageErr) return alert('ストレージ削除失敗: ' + storageErr.message);
+    }
+
+    const { error: dbErr } = await supabaseClient
+      .from('files')
+      .delete()
+      .eq('id', id);
+
+    if (dbErr) {
+      alert('DB削除失敗: ' + dbErr.message);
+    } else {
+      loadFiles();
+    }
   }
 
   // ファイルアップロード処理
@@ -102,11 +138,9 @@
     btn.disabled = true;
     status.textContent = 'アップロード中...';
 
-    // 日本語ファイル名対策としてストレージ上はランダム英数字名にする
     const ext = file.name.split('.').pop();
     const safeFileName = `${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
 
-    // 1. Storageにアップロード
     const { error: uploadError } = await supabaseClient.storage
       .from('mc-files')
       .upload(safeFileName, file);
@@ -118,12 +152,10 @@
       return;
     }
 
-    // 2. 公開URLを取得
     const { data: urlData } = supabaseClient.storage
       .from('mc-files')
       .getPublicUrl(safeFileName);
 
-    // 3. データベースにメタ情報を保存
     const { error: dbError } = await supabaseClient
       .from('files')
       .insert([{
@@ -142,7 +174,6 @@
     btn.disabled = false;
   }
 
-  // リアルタイム購読（誰かが追加したら自動で画面更新）
   supabaseClient
     .channel('public:files')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'files' }, () => {
