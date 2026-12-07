@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title> Drive</title>
+  <title>Minecraft共有ドライブ</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     body { font-family: sans-serif; background: #f8f9fa; color: #202124; margin: 0; padding: 20px; }
     .container { max-width: 900px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
     h1 { font-size: 22px; margin-top: 0; margin-bottom: 20px; }
-    .upload-box { border: 2px dashed #dadce0; border-radius: 8px; padding: 20px; text-align: center; margin-bottom: 20px; background: #fafafa; }
+    .upload-box { border: 2px dashed #dadce0; border-radius: 8px; padding: 20px; text-align: center; margin-bottom: 24px; background: #fafafa; }
     .upload-box input[type="text"] { padding: 8px; border: 1px solid #dadce0; border-radius: 4px; margin-right: 8px; }
     .btn { background: #1a73e8; color: white; border: none; padding: 9px 18px; border-radius: 4px; cursor: pointer; font-weight: bold; }
     .btn:disabled { background: #9aa0a6; }
@@ -31,35 +31,24 @@
   <h1>SaSaLANDマイクラ共有ドライブ</h1>
 
   <div class="upload-box">
-    <input type="text" id="uploaderName" placeholder="あなたの名前（例: Steve）">
+    <input type="text" id="uploaderName" placeholder="投稿者のニックネーム（任意））">
     <input type="file" id="fileInput">
     <button class="btn" id="uploadBtn" onclick="uploadFile()">アップロード</button>
     <div id="status"></div>
   </div>
 
-  <div style="background: #fff8e1; border-left: 4px solid #ffb300; padding: 14px 18px; border-radius: 6px; margin-bottom: 20px; font-size: 13px; color: #4e342e; line-height: 1.6;">
-    <div style="font-weight: bold; margin-bottom: 6px; font-size: 14px; color: #e65100;">⚠️ 利用上の注意事項</div>
-    <ul style="margin: 0; padding-left: 20px;">
-      <li><strong>容量制限：</strong>1ファイルあたり最大 <strong>50MB</strong>、サイト全体で合計 <strong>1GB（1024MB）</strong> まで保存できます。容量がいっぱいになったら古いファイルを削除してください。</li>
-      <li><strong>削除の注意：</strong>「削除」ボタンを押すと全員の画面から完全に消去され、元に戻せません。他人のファイルを誤って消さないようご注意ください。</li>
-      <li><strong>URLの取り扱い：</strong>このサイトのURLを知っている人は誰でも閲覧・アップロード・削除ができます。友達グループの外にはURLを貼らないでください。</li>
-      <li><strong>休止について：</strong>1週間ほど誰もアクセスしないとサーバーが一時休止状態になることがあります（その場合は管理者に連絡してください）。</li>
-    </ul>
-  </div>
-
   <div class="storage-bar" id="totalUsage">合計使用容量: 計算中...</div>
-  <!-- 注意事項ボックス（ここから） -->
+<!-- 注意事項ボックス（ここから） -->
 <div style="background: #fff8e1; border-left: 4px solid #ffb300; padding: 14px 18px; border-radius: 6px; margin-bottom: 20px; font-size: 13px; color: #4e342e; line-height: 1.6;">
-  <div style="font-weight: bold; margin-bottom: 6px; font-size: 14px; color: #e65100;">⚠️ 利用上の注意事項</div>
+  <div style="font-weight: bold; margin-bottom: 6px; font-size: 14px; color: #e65100;">⚠️ 本サイト利用上の注意事項</div>
   <ul style="margin: 0; padding-left: 20px;">
-    <li><strong>容量制限：</strong>1ファイルあたり最大 <strong>50MB</strong>、サイト全体で合計 <strong>1GB（1024MB）</strong> まで保存できます。容量がいっぱいになったら古いファイル順で削除される可能性があります。</li>
+    <li><strong>容量制限：</strong>1ファイルあたり最大 <strong>50MB</strong>、サイト全体で合計 <strong>1GB（1024MB）</strong> まで保存できます。容量がいっぱいになったら古いファイル順で削除される事があります。</li>
     <li><strong>削除の注意：</strong>「削除」ボタンを押すと全員の画面から完全に消去され、元に戻せません。他人のファイルを誤って消さないようご注意ください。</li>
-    <li><strong>URLの取り扱い：</strong>このサイトのURLを知っている人は誰でも閲覧・アップロード・削除ができます。本名や個人情報はアップロードや入力しないでください。</li>
-    <li><strong>休止について：</strong>1週間ほど誰もアクセスしないとサーバーが一時休止状態になることがあります（その場合はサイト作成者に連絡してください）。</li>
+    <li><strong>URLの取り扱い：</strong>このサイトのURLを知っている人は誰でも閲覧・アップロード・削除ができます。本名や個人情報に関わる内容は入力・アップロードしないようにご注意ください。</li>
+    <li><strong>休止について：</strong>1週間ほど誰もアクセスしないとサーバーが一時休止状態になることがあります（その場合はサイトの作成者に連絡してください）。</li>
   </ul>
 </div>
 <!-- 注意事項ボックス（ここまで） -->
-
   <table>
     <thead>
       <tr>
@@ -77,62 +66,10 @@
 </div>
 
 <script>
-  // ★以下の3箇所を自分の値に書き換えてください
-  const SUPABASE_URL = 'https://upwvnpmyuvqqovhuyhit.supabase.co/rest/v1/';
+  // ★ここを自分のSupabaseのURLとキーに書き換えてください
+  const SUPABASE_URL = 'https://upwvnpmyuvqqovhuyhit.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_pld20UKmgCFrufaci7ScLA_mej6cgcJ';
-  const TEAMS_WEBHOOK_URL = 'https://default6599c0ce4cab40ca8891be283173af.fe.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/17/workflows/c71cf552b9864471bd187734e0291cd0/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=rDITz2DQpSVVdo6TB4azBttWcYzKsP9WQHccMSB43YI';
-
   const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-  // Teams（Power Automate）へログを送信する関数
-  async function sendTeamsLog(action, fileName, user, sizeMB) {
-    if (!TEAMS_WEBHOOK_URL || TEAMS_WEBHOOK_URL === 'YOUR_TEAMS_WEBHOOK_URL') return;
-
-    const now = new Date().toLocaleString('ja-JP');
-    const isUpload = action === 'アップロード';
-
-    const payload = {
-      type: "message",
-      attachments: [
-        {
-          contentType: "application/vnd.microsoft.card.adaptive",
-          content: {
-            "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
-            "type": "AdaptiveCard",
-            "version": "1.4",
-            "body": [
-              {
-                "type": "TextBlock",
-                "text": isUpload ? "ファイルがアップロードされました" : "🗑️ ファイルが削除されました",
-                "weight": "Bolder",
-                "size": "Medium",
-                "color": isUpload ? "Good" : "Attention"
-              },
-              {
-                "type": "FactSet",
-                "facts": [
-                  { "title": "ファイル名:", "value": fileName },
-                  { "title": "操作者:", "value": user },
-                  { "title": "サイズ:", "value": `${sizeMB} MB` },
-                  { "title": "日時:", "value": now }
-                ]
-              }
-            ]
-          }
-        }
-      ]
-    };
-
-    try {
-      await fetch(TEAMS_WEBHOOK_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-    } catch (e) {
-      console.error('Teams通知エラー:', e);
-    }
-  }
 
   // ファイル一覧と合計容量を表示
   async function loadFiles() {
@@ -164,16 +101,15 @@
         <td>${new Date(file.created_at).toLocaleString('ja-JP')}</td>
         <td>
           <a class="dl-link" href="${file.url}" download="${escapeHtml(file.name)}" target="_blank">ダウンロード</a>
-          <button class="btn-del" onclick="deleteFile(${file.id}, '${file.url}', '${escapeHtml(file.name)}', ${file.size})">削除</button>
+          <button class="btn-del" onclick="deleteFile(${file.id}, '${file.url}')">削除</button>
         </td>
       </tr>
     `).join('');
   }
 
-  // 削除処理（Storageの実体とDBの両方を削除＋Teams通知）
-  async function deleteFile(id, url, fileName, fileSize) {
+  // 削除処理（Storageの実体とDBの両方を削除）
+  async function deleteFile(id, url) {
     if (!confirm('このファイルを削除しますか？')) return;
-    const deleter = document.getElementById('uploaderName').value.trim() || '名無し';
 
     const storageFileName = url.split('/mc-files/')[1];
     if (storageFileName) {
@@ -191,13 +127,11 @@
     if (dbErr) {
       alert('DB削除失敗: ' + dbErr.message);
     } else {
-      const sizeMB = (fileSize / 1024 / 1024).toFixed(2);
-      await sendTeamsLog('削除', fileName, deleter, sizeMB);
       loadFiles();
     }
   }
 
-  // ファイルアップロード処理（＋Teams通知）
+  // ファイルアップロード処理
   async function uploadFile() {
     const fileInput = document.getElementById('fileInput');
     const uploader = document.getElementById('uploaderName').value.trim() || '名無し';
@@ -208,7 +142,7 @@
     const file = fileInput.files[0];
 
     if (file.size > 50 * 1024 * 1024) {
-      return alert('サイズ上限により、50MB以上のファイルはアップロードできません');
+      return alert('無料枠の上限により、50MB以上のファイルはアップロードできません');
     }
 
     btn.disabled = true;
@@ -244,8 +178,6 @@
     if (dbError) {
       alert('DB登録失敗: ' + dbError.message);
     } else {
-      const sizeMB = (file.size / 1024 / 1024).toFixed(2);
-      await sendTeamsLog('アップロード', file.name, uploader, sizeMB);
       status.textContent = '完了しました！';
       fileInput.value = '';
     }
