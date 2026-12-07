@@ -3,167 +3,159 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>シンプルライブ配信</title>
+  <title>マイクラ共有ドライブ</title>
+  <!-- Supabase JS SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    body { font-family: sans-serif; max-width: 800px; margin: 16px auto; padding: 0 12px; }
-    video { width: 100%; background: #000; border-radius: 8px; margin-top: 10px; }
-    #status { background: #f0f0f0; padding: 10px; border-radius: 6px; margin: 10px 0; font-size: 14px; color: #d00; word-break: break-all; }
-    #chat-box { border: 1px solid #ccc; height: 180px; overflow-y: scroll; padding: 10px; margin: 10px 0; }
-    button { padding: 10px 14px; font-size: 15px; margin-right: 6px; }
+    body { font-family: sans-serif; background: #f8f9fa; color: #202124; margin: 0; padding: 20px; }
+    .container { max-width: 900px; margin: 0 auto; background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.12); }
+    h1 { font-size: 22px; display: flex; align-items: center; gap: 10px; margin-top: 0; }
+    .upload-box { border: 2px dashed #dadce0; border-radius: 8px; padding: 20px; text-align: center; margin-bottom: 24px; background: #fafafa; }
+    .upload-box input[type="text"] { padding: 8px; border: 1px solid #dadce0; border-radius: 4px; margin-right: 8px; }
+    .btn { background: #1a73e8; color: white; border: none; padding: 9px 18px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    .btn:disabled { background: #9aa0a6; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 12px; border-bottom: 1px solid #e0e0e0; font-size: 14px; }
+    th { color: #5f6368; font-weight: 500; }
+    tr:hover { background: #f1f3f4; }
+    .dl-link { color: #1a73e8; text-decoration: none; font-weight: bold; }
+    .dl-link:hover { text-decoration: underline; }
+    #status { margin-top: 10px; font-size: 13px; color: #188038; }
   </style>
 </head>
 <body>
-  <h2>1対多 ライブ配信</h2>
-  <div>
-    <button id="start-btn">配信を開始（ホスト）</button>
-    <button id="watch-btn">視聴する（参加者）</button>
+
+<div class="container">
+  <h1>🟩 マイクラ共有ドライブ</h1>
+
+  <div class="upload-box">
+    <input type="text" id="uploaderName" placeholder="あなたの名前（例: Steve）">
+    <input type="file" id="fileInput">
+    <button class="btn" id="uploadBtn" onclick="uploadFile()">アップロード</button>
+    <div id="status"></div>
   </div>
-  <div id="status">待機中：ボタンを押してください</div>
-  <video id="video" autoplay playsinline muted></video>
 
-  <h3>コメント</h3>
-  <div id="chat-box"></div>
-  <input type="text" id="name-input" placeholder="名前" style="width: 100px; padding: 8px;">
-  <input type="text" id="msg-input" placeholder="コメント..." style="width: 180px; padding: 8px;">
-  <button id="send-btn">送信</button>
+  <table>
+    <thead>
+      <tr>
+        <th>ファイル名</th>
+        <th>投稿者</th>
+        <th>サイズ</th>
+        <th>日時</th>
+        <th>操作</th>
+      </tr>
+    </thead>
+    <tbody id="fileList">
+      <tr><td colspan="5">読み込み中...</td></tr>
+    </tbody>
+  </table>
+</div>
 
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-    import { getFirestore, collection, doc, setDoc, addDoc, onSnapshot, query, orderBy, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+<script>
+  // ★ここを自分のSupabaseのURLとキーに書き換えてください
+  const SUPABASE_URL = 'https://upwvnpmyuvqqovhuyhit.supabase.co/rest/v1/';
+  const SUPABASE_ANON_KEY = 'sb_publishable_pld20UKmgCFrufaci7ScLA_mej6cgcJ';
+  const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const statusEl = document.getElementById("status");
-    const log = (msg) => { statusEl.textContent = msg; };
+  // ファイル一覧を取得して表示
+  async function loadFiles() {
+    const { data, error } = await supabaseClient
+      .from('files')
+      .select('*')
+      .order('created_at', { ascending: false });
 
-    // ★ここを自分のFirebaseの値に書き換える（YOUR_API_KEYのままだと動きません）
-    const firebaseConfig = {
-      apiKey: "AIzaSyDHC9a631gIY51lemxYlRvv9KmWrhhtr1k",
-      authDomain: "my-live-stream-3ed8d.firebaseapp.com",
-      projectId: "my-live-stream-3ed8d"
-    };
-
-    let db, roomRef;
-    try {
-      if (firebaseConfig.apiKey === "YOUR_API_KEY") {
-        throw new Error("firebaseConfigが初期値のままです。自分のプロジェクトの値に書き換えてください。");
-      }
-      const app = initializeApp(firebaseConfig);
-      db = getFirestore(app);
-      roomRef = doc(db, "rooms", "live_room_1");
-      log("準備完了：Firebase接続OK");
-    } catch (err) {
-      log("初期設定エラー: " + err.message);
+    const tbody = document.getElementById('fileList');
+    if (error) {
+      tbody.innerHTML = `<tr><td colspan="5">エラー: ${error.message}</td></tr>`;
+      return;
+    }
+    if (data.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5">まだファイルがありません</td></tr>`;
+      return;
     }
 
-    const servers = { iceServers: [{ urls: ["stun:stun.l.google.com:19302"] }] };
-    const video = document.getElementById("video");
+    tbody.innerHTML = data.map(file => `
+      <tr>
+        <td>📄 ${escapeHtml(file.name)}</td>
+        <td>${escapeHtml(file.uploader)}</td>
+        <td>${(file.size / 1024 / 1024).toFixed(2)} MB</td>
+        <td>${new Date(file.created_at).toLocaleString('ja-JP')}</td>
+        <td><a class="dl-link" href="${file.url}" download="${escapeHtml(file.name)}" target="_blank">ダウンロード</a></td>
+      </tr>
+    `).join('');
+  }
 
-    // 1. ホスト（配信者）の処理
-    document.getElementById("start-btn").onclick = async () => {
-      try {
-        log("カメラとマイクを起動中...");
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-        video.srcObject = stream;
-        video.muted = true;
-        await video.play();
-        log("配信中！参加者の接続を待っています...");
+  // ファイルアップロード処理
+  async function uploadFile() {
+    const fileInput = document.getElementById('fileInput');
+    const uploader = document.getElementById('uploaderName').value.trim() || '名無し';
+    const btn = document.getElementById('uploadBtn');
+    const status = document.getElementById('status');
 
-        onSnapshot(collection(roomRef, "viewers"), (snapshot) => {
-          snapshot.docChanges().forEach(async (change) => {
-            if (change.type === "added") {
-              const viewerId = change.doc.id;
-              const pc = new RTCPeerConnection(servers);
-              stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+    if (!fileInput.files.length) return alert('ファイルを選択してください');
+    const file = fileInput.files[0];
 
-              const viewerDoc = doc(roomRef, "viewers", viewerId);
-              pc.onicecandidate = (e) => {
-                if (e.candidate) addDoc(collection(viewerDoc, "offerCandidates"), e.candidate.toJSON());
-              };
+    if (file.size > 50 * 1024 * 1024) {
+      return alert('無料枠の上限により、50MB以上のファイルはアップロードできません');
+    }
 
-              const offer = await pc.createOffer();
-              await pc.setLocalDescription(offer);
-              await setDoc(viewerDoc, { offer: { type: offer.type, sdp: offer.sdp } }, { merge: true });
+    btn.disabled = true;
+    status.textContent = 'アップロード中...';
 
-              onSnapshot(viewerDoc, (docSnap) => {
-                const data = docSnap.data();
-                if (data?.answer && !pc.currentRemoteDescription) {
-                  pc.setRemoteDescription(new RTCSessionDescription(data.answer));
-                }
-              });
-              onSnapshot(collection(viewerDoc, "answerCandidates"), (candSnap) => {
-                candSnap.docChanges().forEach((c) => {
-                  if (c.type === "added") pc.addIceCandidate(new RTCIceCandidate(c.doc.data()));
-                });
-              });
-            }
-          });
-        }, (err) => log("Firestore監視エラー: " + err.message));
-      } catch (err) {
-        log("配信エラー: " + err.name + " - " + err.message);
-      }
-    };
+    // 日本語ファイル名対策としてストレージ上はランダム英数字名にする
+    const ext = file.name.split('.').pop();
+    const safeFileName = `${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
 
-    // 2. 参加者（視聴者）の処理
-    document.getElementById("watch-btn").onclick = async () => {
-      try {
-        log("配信に接続中...");
-        video.muted = false;
-        const pc = new RTCPeerConnection(servers);
-        pc.ontrack = (e) => {
-          video.srcObject = e.streams[0];
-          video.play();
-          log("視聴中！");
-        };
+    // 1. Storageにアップロード
+    const { error: uploadError } = await supabaseClient.storage
+      .from('mc-files')
+      .upload(safeFileName, file);
 
-        const viewerDoc = doc(collection(roomRef, "viewers"));
-        await setDoc(viewerDoc, { joined: true });
+    if (uploadError) {
+      alert('アップロード失敗: ' + uploadError.message);
+      btn.disabled = false;
+      status.textContent = '';
+      return;
+    }
 
-        pc.onicecandidate = (e) => {
-          if (e.candidate) addDoc(collection(viewerDoc, "answerCandidates"), e.candidate.toJSON());
-        };
+    // 2. 公開URLを取得
+    const { data: urlData } = supabaseClient.storage
+      .from('mc-files')
+      .getPublicUrl(safeFileName);
 
-        onSnapshot(viewerDoc, async (docSnap) => {
-          const data = docSnap.data();
-          if (data?.offer && !pc.currentRemoteDescription) {
-            await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
-            const answer = await pc.createAnswer();
-            await pc.setLocalDescription(answer);
-            await setDoc(viewerDoc, { answer: { type: answer.type, sdp: answer.sdp } }, { merge: true });
-          }
-        });
+    // 3. データベースにメタ情報を保存
+    const { error: dbError } = await supabaseClient
+      .from('files')
+      .insert([{
+        name: file.name,
+        size: file.size,
+        url: urlData.publicUrl,
+        uploader: uploader
+      }]);
 
-        onSnapshot(collection(viewerDoc, "offerCandidates"), (candSnap) => {
-          candSnap.docChanges().forEach((c) => {
-            if (c.type === "added") pc.addIceCandidate(new RTCIceCandidate(c.doc.data()));
-          });
-        });
-      } catch (err) {
-        log("視聴エラー: " + err.name + " - " + err.message);
-      }
-    };
+    if (dbError) {
+      alert('DB登録失敗: ' + dbError.message);
+    } else {
+      status.textContent = '完了しました！';
+      fileInput.value = '';
+    }
+    btn.disabled = false;
+  }
 
-    // 3. コメント機能の処理
-    const commentsRef = collection(roomRef, "comments");
-    document.getElementById("send-btn").onclick = async () => {
-      try {
-        const name = document.getElementById("name-input").value || "匿名";
-        const text = document.getElementById("msg-input").value;
-        if (!text) return;
-        await addDoc(commentsRef, { name, text, createdAt: serverTimestamp() });
-        document.getElementById("msg-input").value = "";
-      } catch (err) {
-        log("コメント送信エラー: " + err.message);
-      }
-    };
+  // リアルタイム購読（誰かが追加したら自動で画面更新）
+  supabaseClient
+    .channel('public:files')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'files' }, () => {
+      loadFiles();
+    })
+    .subscribe();
 
-    onSnapshot(query(commentsRef, orderBy("createdAt")), (snap) => {
-      const chatBox = document.getElementById("chat-box");
-      chatBox.innerHTML = "";
-      snap.forEach((d) => {
-        const { name, text } = d.data();
-        chatBox.innerHTML += `<div><b>${name}:</b> ${text}</div>`;
-      });
-      chatBox.scrollTop = chatBox.scrollHeight;
-    });
-  </script>
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  loadFiles();
+</script>
+
 </body>
 </html>
