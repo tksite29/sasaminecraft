@@ -142,7 +142,7 @@
     const file = fileInput.files[0];
 
     if (file.size > 50 * 1024 * 1024) {
-      return alert('無料枠の上限により、50MB以上のファイルはアップロードできません');
+      return alert('サイズ上限により、50MB以上のファイルはアップロードできません');
     }
 
     btn.disabled = true;
