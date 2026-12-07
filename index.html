@@ -76,7 +76,7 @@
 
     const totalBytes = data.reduce((sum, f) => sum + f.size, 0);
     const totalMB = (totalBytes / 1024 / 1024).toFixed(2);
-    document.getElementById('totalUsage').textContent = `合計使用容量: ${totalMB} MB / 1024 MB（無料枠）`;
+    document.getElementById('totalUsage').textContent = `合計使用容量: ${totalMB} MB / 1024 MB`;
 
     if (data.length === 0) {
       tbody.innerHTML = `<tr><td colspan="5">まだファイルがありません</td></tr>`;
